@@ -6,11 +6,12 @@ import subprocess
 import sys
 import threading
 
-from PySide6.QtCore import Qt, QMimeData, QUrl, Signal, QObject, QRectF
-from PySide6.QtGui import QDrag, QPainter, QPainterPath, QImageReader, QColor, QPixmap
+from PySide6.QtCore import Qt, QMimeData, QUrl, Signal, QObject
+from PySide6.QtGui import QDrag, QPainter, QImageReader, QColor, QPixmap
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, QVBoxLayout,
                                 QSizePolicy, QLabel)
-from style import art, button, icon, label, MINT, MUTED
+from style import art, button, icon, label
+from ink import Card
 from process_group import ProcessGroup
 
 
@@ -29,6 +30,8 @@ def column(parent=None, spacing=8, margins=(0, 0, 0, 0)):
 
 
 def frame(name):
+    if name in Card.STYLES:
+        return Card(name)
     f = QFrame()
     f.setObjectName(name)
     return f
@@ -41,14 +44,12 @@ class Segments(QFrame):
         super().__init__()
         self.setObjectName('tabs' if icons else 'segment')
         self.group = QButtonGroup(self)
-        layout = row(self, 4, (4, 4, 4, 4))
+        layout = row(self, 3, (0, 1, 0, 1))
         for i, name in enumerate(names):
             b = button(('  ' if icons else '') + name, role='tab' if icons else 'choice')
             b.setCheckable(True)
             if icons:
                 b.setIcon(icon(icons[i]))
-                b.toggled.connect(lambda on, target=b, key=icons[i]:
-                                  target.setIcon(icon(key, 18, MINT if on else MUTED)))
             self.group.addButton(b, i)
             layout.addWidget(b, 1)
             if current == i:
@@ -84,12 +85,11 @@ class Elided(QLabel):
         super().resizeEvent(event)
 
 
-class DropZone(QFrame):
+class DropZone(Card):
     clicked = Signal()
 
     def __init__(self):
-        super().__init__()
-        self.setObjectName('drop')
+        super().__init__('drop')
         self.setCursor(Qt.PointingHandCursor)
         self.setMinimumHeight(200)
         self.setAccessibleName('Choose image')
@@ -97,7 +97,7 @@ class DropZone(QFrame):
         self.preview = None
         self.hint = frame('hints')
         content = column(self.hint, 7)
-        content.addWidget(art('upload', 30, MINT), 0, Qt.AlignCenter)
+        content.addWidget(art('upload', 30), 0, Qt.AlignCenter)
         content.addSpacing(5)
         content.addWidget(label('Drop an image here', 'strong'), 0, Qt.AlignCenter)
         content.addWidget(label('or click to browse your files', 'muted'), 0, Qt.AlignCenter)
@@ -126,16 +126,16 @@ class DropZone(QFrame):
         if not self.preview:
             return
         painter = QPainter(self)
-        path = QPainterPath()
-        path.addRoundedRect(QRectF(self.rect().adjusted(1, 1, -1, -1)), 9., 9.)
-        painter.setClipPath(path)
+        area = self.face().adjusted(4, 4, -4, -4)
+        painter.setClipRect(area)
         for x in range(0, self.width(), 13):
             for y in range(0, self.height(), 13):
-                painter.fillRect(x, y, 13, 13, QColor('#292f3a' if (x//13 + y//13) % 2 else '#343a46'))
-        pic = self.preview.scaled(self.size() * self.devicePixelRatioF(), Qt.KeepAspectRatio, Qt.SmoothTransformation)
+                painter.fillRect(x, y, 13, 13, QColor('#E1DFD4' if (x//13 + y//13) % 2 else '#FFFFFF'))
+        pic = self.preview.scaled(area.size() * self.devicePixelRatioF(), Qt.KeepAspectRatio, Qt.SmoothTransformation)
         pic.setDevicePixelRatio(self.devicePixelRatioF())
         d = pic.deviceIndependentSize()
-        painter.drawPixmap(round((self.width()-d.width())/2), round((self.height()-d.height())/2), pic)
+        painter.drawPixmap(round(area.x()+(area.width()-d.width())/2),
+                           round(area.y()+(area.height()-d.height())/2), pic)
         painter.end()
 
     def mouseReleaseEvent(self, event):
@@ -149,15 +149,14 @@ class DropZone(QFrame):
             super().keyPressEvent(event)
 
 
-class Result(QFrame):
+class Result(Card):
     def __init__(self):
-        super().__init__()
-        self.setObjectName('result')
+        super().__init__('result')
         self.file = None
         self.pos0 = None
         self.setCursor(Qt.OpenHandCursor)
         box = row(self, 9, (10, 10, 10, 10))
-        grip = art('drag', 22, MINT)
+        grip = art('drag', 22)
         grip.setAttribute(Qt.WA_TransparentForMouseEvents)
         box.addWidget(grip)
         self.title = Elided('heading')
@@ -165,6 +164,8 @@ class Result(QFrame):
         text = column(spacing=1)
         text.addWidget(self.title)
         sub = self.sub = label('Drag into the Media Pool', 'good')
+        sub.setWordWrap(True)
+        sub.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
         sub.setAttribute(Qt.WA_TransparentForMouseEvents)
         text.addWidget(sub)
         box.addLayout(text, 1)

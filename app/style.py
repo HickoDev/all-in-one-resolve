@@ -1,13 +1,12 @@
-"""Small vector icon set and the palette used by the native Qt window."""
+"""All in One • native Qt theme using the bundled Google Fonts typeface."""
+from pathlib import Path
 from PySide6.QtCore import Qt, QSize
-from PySide6.QtGui import QIcon, QPixmap, QPainter
+from PySide6.QtGui import QColor, QFont, QFontDatabase, QIcon, QPixmap, QPainter, QPalette
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import QPushButton, QLabel
+from PySide6.QtWidgets import QLabel, QSizePolicy
 
-MINT = '#66e6bd'
-MUTED = '#a8b1c0'
-WHITE = '#eef2f7'
-INK = '#09291f'
+from ink import BLACK, BLUE, ORANGE, PAPER, RED, WHITE, Button, Highlight
+
 PATH = {
     'captions': 'M5 4h14q3 0 3 3v10q0 3-3 3H5q-3 0-3-3V7q0-3 3-3ZM6 11h5m3 0h4M6 15h2m3 0h7',
     'scissors': 'M8 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM8 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM8 8l13 11M8 16l13-11',
@@ -33,16 +32,16 @@ PATH = {
     'eye': 'M2 12q10-16 20 0-10 16-20 0ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',
 }
 SPECIAL = {
-    'logo': '<rect width="24" height="24" rx="7" fill="#66e6bd"/><path d="M3 17 10 6h4L7 17Zm6 0 6-9 6 9h-4l-2-3-2 3Z" fill="#0b2220"/>',
-    'youtube': '<rect x="1" y="4.5" width="22" height="15" rx="5" fill="#ff4959"/><path d="M10 8.5v7l6-3.5Z" fill="white"/>',
-    'facebook': '<circle cx="12" cy="12" r="11" fill="#5294ff"/><path fill="white" d="M10.5 23V14H8v-3h2.5V9q0-5 6-4v3q-3.1-.5-3.1 1.4V11h3l-.5 3h-2.5v9Z"/>',
-    'instagram': '<defs><linearGradient id="c" x1="0" y1="1" x2=".7" y2="0"><stop stop-color="#ffd26a"/><stop offset=".55" stop-color="#ff5278"/><stop offset="1" stop-color="#b979ff"/></linearGradient></defs><rect x="1" y="1" width="22" height="22" rx="6" fill="url(#c)"/><g fill="none" stroke="white" stroke-width="1.7"><rect x="5" y="5" width="14" height="14" rx="4"/><circle cx="12" cy="12" r="3.4"/></g><circle cx="16.3" cy="7.8" r="1" fill="white"/>'
+    'logo': '<rect width="24" height="24" fill="#000"/><rect x="1.5" y="1.5" width="19" height="19" fill="#FF5252"/><path d="M3 16 9 6h3L6 16Zm5 0 5-8 5 8h-3l-2-3-2 3Z" fill="#000"/>',
+    'youtube': '<rect x="1" y="4" width="22" height="16" rx="3" fill="#FF5252" stroke="black" stroke-width="2"/><path d="M10 8v8l6-4Z" fill="black"/>',
+    'facebook': '<circle cx="12" cy="12" r="10.5" fill="#2196F3" stroke="black" stroke-width="2"/><path fill="black" d="M10.5 22V14H8v-3h2.5V9q0-5 6-4v3q-3.1-.5-3.1 1.4V11h3l-.5 3h-2.5v8Z"/>',
+    'instagram': '<rect x="1.5" y="1.5" width="21" height="21" rx="4" fill="#FF9800" stroke="black" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="none" stroke="black" stroke-width="2.2"/><circle cx="18" cy="6" r="1.6" fill="black"/>'
 }
 
 
-def pix(name, size=18, color=MUTED):
+def pix(name, size=18, color=BLACK):
     art = SPECIAL.get(name) or (f'<path d="{PATH[name]}" fill="none" stroke="{color}" '
-                                'stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>')
+                                'stroke-width="2.3" stroke-linecap="square" stroke-linejoin="miter"/>')
     svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">{art}</svg>'
     out = QPixmap(size * 2, size * 2)
     out.fill(Qt.transparent)
@@ -53,92 +52,93 @@ def pix(name, size=18, color=MUTED):
     return out
 
 
-def icon(name, size=18, color=MUTED):
+def icon(name, size=18, color=BLACK):
     return QIcon(pix(name, size, color))
 
 
 def label(text='', role='text'):
-    obj = QLabel(text)
+    obj = Highlight(text) if role == 'title' else QLabel(text)
     obj.setTextFormat(Qt.PlainText)
     obj.setObjectName(role)
+    if role == 'group':
+        obj.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Preferred)
     return obj
 
 
-def art(name, size=18, color=MUTED):
+def art(name, size=18, color=BLACK):
     obj = label()
     obj.setPixmap(pix(name, size, color))
     obj.setFixedSize(size, size)
     return obj
 
 
-def button(text='', symbol='', role='normal', color=MUTED, tip=''):
-    b = QPushButton(('  ' if symbol and text else '') + text)
-    b.setObjectName(role)
+def button(text='', symbol='', role='normal', color=BLACK, tip=''):
+    b = Button(text, role)
     b.setCursor(Qt.PointingHandCursor)
     if symbol:
         b.setIcon(icon(symbol, 18, color))
         b.setIconSize(QSize(18, 18))
+        if role == 'bare':
+            b.setProperty('fill', {'help': ORANGE, 'close': RED, 'open': WHITE}.get(symbol, WHITE))
     if tip:
         b.setToolTip(tip)
-        b.setAccessibleName(tip)
+        b.setAccessibleName(tip if not text else text)
+        b.setAccessibleDescription(tip)
     return b
 
 
+def install_theme(app):
+    face = Path(__file__).resolve().parent / 'fonts' / 'SpaceGrotesk.ttf'
+    if not app.property('allInOneFont'):
+        font_id = QFontDatabase.addApplicationFont(str(face))
+        app.setProperty('allInOneFont', font_id >= 0)
+    app.setFont(QFont(['Space Grotesk', 'Segoe UI', 'sans-serif'], 10))
+    palette = app.palette()
+    for role, color in [(QPalette.Window, PAPER), (QPalette.Base, WHITE), (QPalette.Text, BLACK),
+                        (QPalette.WindowText, BLACK), (QPalette.ButtonText, BLACK),
+                        (QPalette.Button, WHITE), (QPalette.Highlight, BLUE),
+                        (QPalette.HighlightedText, BLACK), (QPalette.PlaceholderText, '#545454')]:
+        palette.setColor(role, QColor(color))
+    app.setPalette(palette)
+    app.setStyleSheet(CSS)
+
+
 CSS = """
-QFrame#nav { background:#101318; border-right:1px solid #292f38; }
-QLabel#group { font-size:11px; font-weight:700; letter-spacing:1.1px; color:#8592a6; padding-left:11px; }
-QLabel#title { font-size:22px; font-weight:650; }
-QPushButton#navItem { font-weight:500; font-size:14px; color:#b4bdcb; text-align:left; border:1px solid transparent; background:transparent; padding:11px 10px; }
-QPushButton#navItem:hover { background:#232932; color:white; }
-QPushButton#navItem:checked { background:#1b3531; color:#76ecc9; font-weight:600; border-color:#2c5149; }
-QPushButton#filePick { border:1px dashed #506073; border-radius:10px; background:#1b212b; color:#d6e1ee; font-size:14px; min-height:43px; }
-QPushButton#filePick:hover { border-color:#66e6bd; background:#202b32; }
-QFrame#note { background:#1c2129; border-radius:8px; }
-QWidget { color: #edf1f7; font-family: "Segoe UI"; font-size: 14px; background:transparent; }
-QWidget#root, QMessageBox { background:#14171d; }
-QToolTip { background:#303541; color:white; padding:5px; border:1px solid #434957; }
-QLabel#brand { font-size:23px; font-weight:700; }
-QLabel#muted, QLabel#helper { font-size:13px; color:#a4adbd; }
-QLabel#helper { font-size:12px; }
-QLabel#tag { font-size:12px; color:#9ca7b9; background:#262b34; border-radius:5px; padding:2px 7px; }
-QLabel#heading { font-size:14px; font-weight:600; color:#e6eaf2; }
-QLabel#strong { font-size:16px; font-weight:600; }
-QLabel#good { color:#6deac0; font-size:13px; font-weight:600; }
-QLabel#bad { color:#ffae99; font-size:13px; }
-QPushButton { border:1px solid #3a414d; border-radius:7px; padding:6px 12px; font-size:13px; font-weight:600; background:#262b34; min-height:19px; }
-QPushButton:hover { background:#333943; color:white; }
-QPushButton:pressed { background:#1c212a; }
-QPushButton:disabled, QLineEdit:disabled { color:#69707e; }
-QPushButton:focus { border-color:#63b69e; }
-QPushButton#bare, QPushButton#mini { border:1px solid transparent; padding:5px; background:transparent; color:#bfc6d3; }
-QPushButton#mini { color:#68e4be; padding:2px 4px; }
-QPushButton#bare:hover, QPushButton#mini:hover { background:#282e38; color:#fafcff; }
-QPushButton#bare:checked { background:#284038; border:1px solid #3c685b; }
-QFrame#segment, QFrame#tabs { background:#0f1217; border:1px solid #292e38; border-radius:10px; }
-QPushButton#tab, QPushButton#choice { border:1px solid transparent; background:transparent; padding:6px 8px; color:#a2adbf; }
-QPushButton#tab { font-size:14px; min-height:24px; }
-QPushButton#tab:hover, QPushButton#choice:hover { color:white; background:#20252d; }
-QPushButton#tab:checked { background:#2b323d; border-color:#3a4452; color:#f7fafc; }
-QPushButton#choice:checked { background:#233d37; border-color:#396556; color:#82f0cd; }
-QFrame#input, QLineEdit { border:1px solid #373e4b; background:#1e232c; border-radius:8px; }
-QFrame#input[active="true"], QLineEdit:focus { border-color:#61d8b3; }
-QLineEdit { padding:9px 12px; selection-background-color:#36765f; }
-QLineEdit#url { border:none; background:transparent; padding:6px 2px; }
-QLineEdit#time { font-size:16px; font-family:Consolas; }
-QFrame#divider { background:#2b303a; }
-QPushButton#main { background:#66e6bd; border:1px solid #79efc9; color:#0b2920; font-size:15px; font-weight:700; border-radius:9px; min-height:32px; }
-QPushButton#main:hover { background:#88f3d0; }
-QPushButton#main:pressed { background:#4bc99f; }
-QPushButton#stop { background:#432c2c; border:1px solid #794746; color:#ffb9a8; font-size:15px; }
-QPushButton#stop:hover { background:#563633; }
-QFrame#result { background:#1b2928; border:1px solid #335048; border-radius:9px; }
-QFrame#drop { background:#1c222b; border:1px dashed #546272; border-radius:10px; }
-QFrame#drop:hover { background:#1f2a30; border-color:#66e6bd; }
-QProgressBar { border:0; background:#343a47; border-radius:3px; min-height:6px; max-height:6px; }
-QProgressBar::chunk { background:#66e6bd; border-radius:3px; }
-QScrollArea, QScrollArea > QWidget > QWidget { background:transparent; border:0; }
-QScrollBar:vertical { width:7px; background:transparent; margin:0; }
-QScrollBar::handle:vertical { background:#414956; min-height:30px; border-radius:3px; }
+QWidget { color:#000000; font-family:"Space Grotesk","Segoe UI",sans-serif; font-size:14px;
+          font-weight:400; background:transparent; border-radius:0; }
+QWidget#root, QMessageBox { background:#FFFBEB; }
+QToolTip { background:black; color:white; padding:6px 9px; border:2px solid #FFEB3B; font-weight:700; }
+QFrame#nav { background:#FFEB3B; border-right:4px solid black; }
+QLabel#brand { font-size:23px; font-weight:700; letter-spacing:-0.46px; }
+QLabel#title { font-size:26px; font-weight:700; letter-spacing:-0.52px; padding:0 5px; }
+QLabel#group, QLabel#tag { background:black; color:white; font-size:12px;
+                           font-weight:700; letter-spacing:1px; padding:2px 8px; }
+QLabel#group { margin-left:9px; }
+QLabel#muted { font-size:13px; font-weight:700; }
+QLabel#helper { font-size:12px; font-weight:400; }
+QLabel#heading { font-size:16px; font-weight:700; letter-spacing:-0.32px; }
+QLabel#strong { font-size:18px; font-weight:700; letter-spacing:-0.36px; }
+QLabel#good { font-weight:700; font-size:13px; }
+QLabel#bad { font-weight:700; font-size:13px; background:#FF5252; padding:3px; }
+QPushButton { font-weight:700; font-size:13px; border:0; padding:0; }
+QPushButton#navItem, QPushButton#filePick { font-size:14px; letter-spacing:-0.25px; }
+QPushButton#main, QPushButton#stop { font-size:16px; }
+QPushButton#swatch { font:700 12px Consolas; }
+QLineEdit { border:4px solid black; background:white; padding:7px 10px; font-family:Consolas,monospace;
+            font-size:14px; font-weight:700; color:black; selection-color:black;
+            selection-background-color:#2196F3; placeholder-text-color:#545454; }
+QLineEdit#url { border:0; padding:6px 2px; }
+QLineEdit#time { font-size:16px; }
+QLineEdit#time:focus { background:#FFFBEB; }
+QFrame#divider { background:black; }
+QProgressBar { border:3px solid black; background:white; min-height:8px; max-height:8px; }
+QProgressBar::chunk { background:#4CAF50; }
+QScrollArea { background:transparent; border:0; }
+QScrollBar:vertical { width:9px; background:#FFFBEB; margin:0; }
+QScrollBar::handle:vertical { background:black; min-height:30px; }
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height:0; }
 QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background:none; }
+QMessageBox QPushButton { background:black; color:white; padding:6px 18px; border:3px solid black; }
+QMessageBox QPushButton:focus { color:black; background:#FFEB3B; }
+QMessageBox QPushButton:pressed { color:black; background:#2196F3; }
 """

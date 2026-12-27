@@ -5,15 +5,15 @@ import sys
 import tempfile
 
 from PySide6.QtCore import Qt, QEvent, QSettings, QStandardPaths, QTimer
-from PySide6.QtGui import QPalette, QColor
 from PySide6.QtWidgets import (QApplication, QWidget, QLineEdit, QStackedWidget, QFileDialog,
-                                QMessageBox, QProgressBar, QScrollArea)
+                                QMessageBox, QScrollArea, QToolButton)
 
 from core import (DATA, AUDIO, QUALITIES, IMAGES, VIDEOS, Problem, check, span, clock,
                   output_path, remember, EDIT_INPUTS, EXPORTS)
 from panels import Sidebar, EditPanel, TOOLS, DETAILS
 from widgets import row, column, frame, Segments, Elided, DropZone, Result, Worker
-from style import art, label, button, icon, CSS, MINT, MUTED, INK
+from style import art, label, button, icon, install_theme
+from ink import BLACK, WHITE, FocusRing, Progress
 
 
 class Window(QWidget):
@@ -67,7 +67,7 @@ class Window(QWidget):
         main.addWidget(self.pages, 1)
         main.addSpacing(16)
         line = frame('divider')
-        line.setFixedHeight(1)
+        line.setFixedHeight(3)
         main.addWidget(line)
         main.addSpacing(11)
         save = row(spacing=10)
@@ -80,7 +80,7 @@ class Window(QWidget):
         save.addWidget(self.browse)
         main.addLayout(save)
         main.addSpacing(12)
-        self.go = button('Download video', 'download', 'main', INK)
+        self.go = button('Download video', 'download', 'main', WHITE)
         self.go.setFixedHeight(47)
         self.go.clicked.connect(self.start_or_cancel)
         main.addWidget(self.go)
@@ -90,7 +90,7 @@ class Window(QWidget):
         self.status.setWordWrap(True)
         self.status.setMinimumHeight(20)
         main.addWidget(self.status)
-        self.bar = QProgressBar()
+        self.bar = Progress()
         self.bar.setTextVisible(False)
         main.addWidget(self.bar)
         self.bar.hide()
@@ -110,6 +110,7 @@ class Window(QWidget):
                              max(440, self.screen().availableGeometry().height() - 95)))
         self.setFocusPolicy(Qt.StrongFocus)
         self.setFocus()
+        self.focus_ring = FocusRing(self)
 
     def video_page(self):
         page = QWidget()
@@ -117,7 +118,7 @@ class Window(QWidget):
         top = row()
         top.addWidget(label('Video source', 'heading'))
         top.addStretch()
-        local = button('Open file', 'folder', 'mini', MINT, 'Trim a local video')
+        local = button('Open file', 'folder', 'mini', tip='Trim a local video')
         local.clicked.connect(self.open_video)
         top.addWidget(local)
         content.addLayout(top)
@@ -128,7 +129,11 @@ class Window(QWidget):
         self.url = QLineEdit()
         self.url.setObjectName('url')
         self.url.setPlaceholderText('Paste a video link')
+        self.url.setAccessibleName('Video source')
         self.url.setClearButtonEnabled(True)
+        for clear in self.url.findChildren(QToolButton):
+            clear.setAccessibleName('Clear video source')
+            clear.setIcon(icon('close'))
         self.url.installEventFilter(self)
         self.url.textChanged.connect(self.source_changed)
         source.addWidget(self.url, 1)
@@ -199,7 +204,7 @@ class Window(QWidget):
         bar = row()
         bar.addWidget(label('Source image', 'heading'))
         bar.addStretch()
-        choose = button('Choose image', 'folder', 'mini', MINT)
+        choose = button('Choose image', 'folder', 'mini')
         choose.clicked.connect(self.open_image)
         bar.addWidget(choose)
         content.addLayout(bar)
@@ -240,7 +245,7 @@ class Window(QWidget):
 
     def toggle_pin(self, checked):
         self.setWindowFlag(Qt.WindowStaysOnTopHint, checked)
-        self.pin.setIcon(icon('pin', 18, MINT if checked else MUTED))
+        self.pin.setIcon(icon('pin'))
         self.show()
 
     def help(self):
@@ -290,7 +295,7 @@ class Window(QWidget):
         self.go.setObjectName('main')
         self.restyle(self.go)
         if mode in self.editors:
-            self.go.setIcon(icon(symbol, 19, INK))
+            self.go.setIcon(icon(symbol, 19, WHITE))
             self.go.setText('  ' + DETAILS[mode][0])
             if self.editors[mode].path:
                 self.recent_source = self.editors[mode].path
@@ -310,7 +315,7 @@ class Window(QWidget):
         except Problem:
             hint = 'Enter seconds, MM:SS or HH:MM:SS'
         self.time_hint.setText(hint)
-        self.go.setIcon(icon('cutout' if image else 'download', 19, INK))
+        self.go.setIcon(icon('cutout' if image else 'download', 19, WHITE))
         self.go.setText('  ' + ('Remove background' if image else
                         ('Export' if self.local else 'Download') + (' clip' if clip else ' video')))
         self.message('Processed locally  ·  Your original stays unchanged' if image else
@@ -427,7 +432,7 @@ class Window(QWidget):
         self.lock(True)
         self.go.setObjectName('stop')
         self.restyle(self.go)
-        self.go.setIcon(icon('close', 18, '#ffc4b3'))
+        self.go.setIcon(icon('close', 18, BLACK))
         self.go.setText('  Cancel')
         self.bar.setRange(0, 0)
         self.bar.show()
@@ -514,12 +519,7 @@ class Window(QWidget):
 def application():
     app = QApplication.instance() or QApplication(sys.argv)
     app.setStyle('Fusion')
-    app.setStyleSheet(CSS)
-    palette = app.palette()
-    palette.setColor(QPalette.PlaceholderText, QColor('#8791a2'))
-    palette.setColor(QPalette.Window, QColor('#14171d'))
-    palette.setColor(QPalette.WindowText, QColor('#eef2f7'))
-    app.setPalette(palette)
+    install_theme(app)
     return app
 
 

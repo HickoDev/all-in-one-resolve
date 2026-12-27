@@ -1,11 +1,11 @@
 """Tool selection and editors. Keep every local edit on the same source until changed."""
 from pathlib import Path
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QApplication, QFrame, QButtonGroup, QWidget, QFileDialog
+from PySide6.QtWidgets import QApplication, QFrame, QButtonGroup, QWidget, QFileDialog, QSizePolicy
 
 from core import ASPECTS, EDIT_INPUTS, LANGUAGES, AUDIO
 from widgets import row, column, frame, Segments
-from style import art, label, button, icon, MINT, MUTED
+from style import art, label, button, icon
 
 TOOLS = [
     ('download', 'Video downloader', 'film'),
@@ -75,7 +75,6 @@ class Sidebar(QFrame):
                 panel.addSpacing(3)
             b = button(name, symbol, 'navItem')
             b.setCheckable(True)
-            b.toggled.connect(lambda on, key=symbol, target=b: target.setIcon(icon(key, 18, MINT if on else MUTED)))
             self.group.addButton(b, i)
             panel.addWidget(b)
         panel.addStretch()
@@ -106,23 +105,24 @@ class EditPanel(QWidget):
         self.controls = {}
         self.buttons = []
         layout = column(self, 0)
+        compact = mode == 'silence'
         source = row()
         kind = {'reframe': 'video', 'palette': 'image or video'}.get(mode, 'audio or video')
         source.addWidget(label('Source ' + kind, 'heading'))
         source.addStretch()
-        latest = button('Use last export', 'file', 'mini', MINT)
+        latest = button('Use last export', 'file', 'mini')
         latest.clicked.connect(self.last)
         source.addWidget(latest)
         layout.addLayout(source)
-        layout.addSpacing(9)
-        self.browse = button('Drop a file here or click to browse', 'upload', 'filePick', MINT)
-        self.browse.setFixedHeight(68 if mode != 'silence' else 54)
+        layout.addSpacing(7 if compact else 9)
+        self.browse = button('Drop a file here or click to browse', 'upload', 'filePick')
+        self.browse.setFixedHeight(52 if compact else 68)
         self.browse.clicked.connect(self.pick)
         layout.addWidget(self.browse)
         for key, name, choices, current, values in OPTIONS[mode]:
-            layout.addSpacing(13 if mode == 'silence' else 20)
+            layout.addSpacing(9 if compact else 20)
             layout.addWidget(label(name, 'heading'))
-            layout.addSpacing(7)
+            layout.addSpacing(5 if compact else 7)
             controls = Segments(choices, current)
             controls.changed.connect(lambda _: self.changed.emit())
             self.controls[key] = (controls, values or choices)
@@ -135,9 +135,9 @@ class EditPanel(QWidget):
             self.samples.setContentsMargins(0, 6, 0, 6)
             layout.addLayout(self.samples)
         layout.addStretch()
-        layout.addSpacing(15)
+        layout.addSpacing(10 if compact else 15)
         note = frame('note')
-        inner = column(note, 4, (13, 10, 13, 10))
+        inner = column(note, 4, (13, 8, 13, 8))
         inner.addWidget(label(DETAILS[mode][1], 'good'))
         detail = label(DETAILS[mode][2], 'helper')
         detail.setWordWrap(True)
@@ -159,7 +159,7 @@ class EditPanel(QWidget):
 
     def set_source(self, file):
         self.path = file
-        self.browse.setIcon(icon('file', 18, MINT))
+        self.browse.setIcon(icon('file'))
         self.browse.setText('  ' + self.browse.fontMetrics().elidedText(file.name, Qt.ElideMiddle, 325))
         self.browse.setToolTip(str(file))
         if self.mode == 'voice':
@@ -182,12 +182,9 @@ class EditPanel(QWidget):
         self.buttons.clear()
         self.hint.setVisible(not colors)
         for code in colors:
-            r, g, b = (int(code[i:i+2], 16) for i in (1, 3, 5))
-            ink = '#111722' if .299*r + .587*g + .114*b > 145 else '#ffffff'
-            swatch = button(code, tip='Copy '+code)
-            swatch.setStyleSheet('QPushButton {background:'+code+';color:'+ink+';padding:2px;'
-                                 'font:600 12px Consolas;min-height:65px;border:1px solid #47505b;}'
-                                 'QPushButton:hover{border:2px solid #ffffff;}')
+            swatch = button(code, role='swatch', tip='Copy '+code)
+            swatch.swatch = code
+            swatch.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
             swatch.setFixedHeight(80)
             swatch.clicked.connect(lambda _, c=code: self.copy_color(c))
             self.samples.addWidget(swatch, 1)

@@ -78,6 +78,7 @@ def install():
     print('4/4   Installing launcher and Resolve scripts…', flush=True)
     for file in (KIT / 'app').glob('*.py'):
         shutil.copy2(file, BASE / 'app' / file.name)
+    shutil.copytree(KIT / 'app' / 'fonts', BASE / 'app' / 'fonts', dirs_exist_ok=True)
     launcher = KIT / 'All in One.exe'
     if launcher.is_file():
         shutil.copy2(launcher, BASE / 'All in One.exe')
